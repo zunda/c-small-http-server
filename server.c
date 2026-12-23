@@ -7,6 +7,7 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <ctype.h>
 
 #define PORT 8080
 
@@ -20,11 +21,25 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 	char header[BUFSIZ], buf[BUFSIZ];
 	ssize_t n_read, n_write;
 
+	char res_body[BUFSIZ];
+	size_t n_res_body;
+
 	client_addr_s.hl = ntohl(client_addr_p->sin_addr.s_addr);
-	snprintf(header, sizeof(header), "%u.%u.%u.%u (%u)", client_addr_s.byte[3], client_addr_s.byte[2], client_addr_s.byte[1], client_addr_s.byte[0], ntohs(client_addr_p->sin_port));
+	snprintf(
+		header,
+		sizeof(header),
+		"%u.%u.%u.%u (%u)",
+		client_addr_s.byte[3],
+		client_addr_s.byte[2],
+		client_addr_s.byte[1],
+		client_addr_s.byte[0],
+		ntohs(client_addr_p->sin_port)
+	);
 	printf("%s: accepted connection\n", header);
 
 	while (1) {
+		n_res_body = 0;
+
 		n_read = read(client_socket, buf, sizeof(buf));
 		printf("%s: ", header);
 		if (n_read == 0) {
@@ -34,7 +49,26 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 			perror("read()");
 			break;
 		}
-		fwrite(buf, n_read, 1, stdout);
+		for (ssize_t i = 0; i < n_read && n_res_body < sizeof(res_body) - 1; i++) {
+			if (isprint(buf[i])) {
+				res_body[n_res_body] = buf[i];
+				n_res_body++;
+			} else {
+				n_res_body += snprintf(
+					res_body + n_res_body,
+					sizeof(res_body) - n_res_body - 4 - 1,
+					"\\x%02X",
+					(unsigned int) (buf[i])
+				);
+				if (buf[i] == '\n' && n_res_body < sizeof(res_body) - 1) {
+					res_body[n_res_body] = buf[i];
+					n_res_body++;
+				}
+			}
+		}
+
+		res_body[n_res_body] = '\0';
+		fprintf(stdout, "%s:\n%s\n", header, res_body);
 		snprintf(buf, sizeof(buf), "Received %ld bytes\n", n_read);
 		n_write = write(client_socket, buf, strlen(buf));
 		if (n_write == -1) {
@@ -55,10 +89,10 @@ main(void)
 		return 1;
 	}
 
-  int server_port = PORT;
-  if (getenv("PORT")) {
-    server_port = atoi(getenv("PORT"));
-  }
+	int server_port = PORT;
+	if (getenv("PORT")) {
+		server_port = atoi(getenv("PORT"));
+	}
 	struct sockaddr_in server_addr;
 	bzero(&server_addr, sizeof(server_addr));
 	server_addr.sin_family = AF_INET;
