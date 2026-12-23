@@ -8,7 +8,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
-#define PORT 1234
+#define PORT 8080
 
 void
 worker_process(int client_socket, struct sockaddr_in *client_addr_p)
@@ -55,11 +55,15 @@ main(void)
 		return 1;
 	}
 
+  int server_port = PORT;
+  if (getenv("PORT")) {
+    server_port = atoi(getenv("PORT"));
+  }
 	struct sockaddr_in server_addr;
 	bzero(&server_addr, sizeof(server_addr));
 	server_addr.sin_family = AF_INET;
 	server_addr.sin_addr.s_addr = htonl(INADDR_ANY);
-	server_addr.sin_port = htons(PORT);
+	server_addr.sin_port = htons(server_port);
 	if (bind(server_socket, (struct sockaddr *) &server_addr, sizeof(server_addr)) < 0) {
 		perror("bind()");
 		return 1;
@@ -69,7 +73,7 @@ main(void)
 		perror("listen()");
 		return 1;
 	}
-	printf("Server is listening at port %d. Ctrl-C to terminate.\n", PORT);
+	printf("Server is listening at port %d. Ctrl-C to terminate.\n", server_port);
 
 	int client_socket;
 	struct sockaddr_in client_addr;
