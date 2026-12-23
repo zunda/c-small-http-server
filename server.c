@@ -43,7 +43,7 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 	while (1) {
 		n_res_body = 0;
 
-		int empty;
+		int lf_count = 0;
 		int read_error = 0;
 		do {
 			n_read = read(client_socket, buf, sizeof(buf));
@@ -56,14 +56,20 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 				read_error = 0;
 				break;
 			}
-			empty = 1;
 			for (
 				ssize_t i = 0;
 				i < n_read && n_res_body < sizeof(res_body) - 1;
 				i++
 			) {
-				if (buf[i] != '\n' && buf[i] != '\r') {
-					empty = 0;
+				switch(buf[i]) {
+				case '\n':
+					lf_count++;
+					break;
+				case '\r':
+					break;
+				default:
+					lf_count = 0;
+					break;
 				}
 				if (isprint(buf[i])) {
 					res_body[n_res_body] = buf[i];
@@ -81,7 +87,7 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 					}
 				}
 			}
-		} while (!empty);
+		} while (lf_count < 2);
 		if (read_error) {
 			break;
 		}
