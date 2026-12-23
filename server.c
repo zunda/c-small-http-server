@@ -39,18 +39,21 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 	ssize_t n_read, n_write;
 	char res_body[BUFSIZ], res_header[BUFSIZ];
 	size_t n_res_body;
-	int empty;
 
 	while (1) {
 		n_res_body = 0;
 
+		int empty;
+		int read_error = 0;
 		do {
 			n_read = read(client_socket, buf, sizeof(buf));
 			if (n_read == 0) {
-				puts("disconnected");
+				fprintf(stdout, "%s: disconnected\n", header);
+				read_error = 0;
 				break;
 			} else if (n_read == -1) {
-				perror("read()");
+				fprintf(stdout, "%s: read(): %s\n", header, strerror(errno));
+				read_error = 0;
 				break;
 			}
 			empty = 1;
@@ -79,21 +82,24 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 				}
 			}
 		} while (!empty);
-
+		if (read_error) {
+			break;
+		}
 		res_body[n_res_body] = '\0';
-		fprintf(stdout, "%s:\n%s\n", header, res_body);
+
+		fprintf(stdout, "%s: responding\n", header);
 		n_write = write(
 			client_socket,
 			res_header,
 			snprintf(res_header, sizeof(res_header), RES_HEADER, n_res_body)
 		);
 		if (n_write == -1) {
-			perror("write()");
+			fprintf(stdout, "%s: write(): %s\n", header, strerror(errno));
 			break;
 		}
 		n_write = write(client_socket, res_body, n_res_body);
 		if (n_write == -1) {
-			perror("write()");
+			fprintf(stdout, "%s: write(): %s\n", header, strerror(errno));
 			break;
 		}
 	}
