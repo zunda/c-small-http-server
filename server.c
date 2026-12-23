@@ -11,6 +11,8 @@
 
 #define PORT 8080
 
+#define RES_HEADER "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %lu\r\n\r\n"
+
 void
 worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 {
@@ -18,13 +20,8 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 		uint32_t hl;
 		uint8_t byte[4];
 	} client_addr_s;
-	char header[BUFSIZ], buf[BUFSIZ];
-	ssize_t n_read, n_write;
 
-	char res_body[BUFSIZ];
-	size_t n_res_body;
-	int empty;
-
+	char header[BUFSIZ];
 	client_addr_s.hl = ntohl(client_addr_p->sin_addr.s_addr);
 	snprintf(
 		header,
@@ -37,6 +34,12 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 		ntohs(client_addr_p->sin_port)
 	);
 	printf("%s: accepted connection\n", header);
+
+	char buf[BUFSIZ];
+	ssize_t n_read, n_write;
+	char res_body[BUFSIZ], res_header[BUFSIZ];
+	size_t n_res_body;
+	int empty;
 
 	while (1) {
 		n_res_body = 0;
@@ -79,8 +82,16 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 
 		res_body[n_res_body] = '\0';
 		fprintf(stdout, "%s:\n%s\n", header, res_body);
-		snprintf(buf, sizeof(buf), "Received %ld bytes\n", n_read);
-		n_write = write(client_socket, buf, strlen(buf));
+		n_write = write(
+			client_socket,
+			res_header,
+			snprintf(res_header, sizeof(res_header), RES_HEADER, n_res_body)
+		);
+		if (n_write == -1) {
+			perror("write()");
+			break;
+		}
+		n_write = write(client_socket, res_body, n_res_body);
 		if (n_write == -1) {
 			perror("write()");
 			break;
