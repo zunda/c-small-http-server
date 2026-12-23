@@ -70,7 +70,7 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 						res_body + n_res_body,
 						sizeof(res_body) - n_res_body - 4 - 1,
 						"\\x%02X",
-						(unsigned int) (buf[i])
+						(unsigned char) (buf[i])
 					);
 					if (buf[i] == '\n' && n_res_body < sizeof(res_body) - 1) {
 						res_body[n_res_body] = buf[i];
