@@ -98,7 +98,13 @@ main(void)
 	server_addr.sin_family = AF_INET;
 	server_addr.sin_addr.s_addr = htonl(INADDR_ANY);
 	server_addr.sin_port = htons(server_port);
-	if (bind(server_socket, (struct sockaddr *) &server_addr, sizeof(server_addr)) < 0) {
+	if (
+		bind(
+			server_socket,
+			(struct sockaddr *) &server_addr,
+			sizeof(server_addr)
+		) < 0
+	) {
 		perror("bind()");
 		return 1;
 	}
@@ -107,13 +113,20 @@ main(void)
 		perror("listen()");
 		return 1;
 	}
-	printf("Server is listening at port %d. Ctrl-C to terminate.\n", server_port);
+	printf(
+		"Server is listening at port %d. Ctrl-C to terminate.\n",
+		server_port
+	);
 
 	int client_socket;
 	struct sockaddr_in client_addr;
 	socklen_t client_addr_len = (socklen_t) sizeof(client_addr);
 	while (1) {
-		client_socket = accept(server_socket, (struct sockaddr *) &client_addr, &client_addr_len);
+		client_socket = accept(
+			server_socket,
+			(struct sockaddr *) &client_addr,
+			&client_addr_len
+		);
 		if (client_socket == -1) {
 			perror("accept()");
 			continue;
