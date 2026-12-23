@@ -23,6 +23,7 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 
 	char res_body[BUFSIZ];
 	size_t n_res_body;
+	int empty;
 
 	client_addr_s.hl = ntohl(client_addr_p->sin_addr.s_addr);
 	snprintf(
@@ -40,32 +41,41 @@ worker_process(int client_socket, struct sockaddr_in *client_addr_p)
 	while (1) {
 		n_res_body = 0;
 
-		n_read = read(client_socket, buf, sizeof(buf));
-		printf("%s: ", header);
-		if (n_read == 0) {
-			puts("disconnected");
-			break;
-		} else if (n_read == -1) {
-			perror("read()");
-			break;
-		}
-		for (ssize_t i = 0; i < n_read && n_res_body < sizeof(res_body) - 1; i++) {
-			if (isprint(buf[i])) {
-				res_body[n_res_body] = buf[i];
-				n_res_body++;
-			} else {
-				n_res_body += snprintf(
-					res_body + n_res_body,
-					sizeof(res_body) - n_res_body - 4 - 1,
-					"\\x%02X",
-					(unsigned int) (buf[i])
-				);
-				if (buf[i] == '\n' && n_res_body < sizeof(res_body) - 1) {
+		do {
+			n_read = read(client_socket, buf, sizeof(buf));
+			if (n_read == 0) {
+				puts("disconnected");
+				break;
+			} else if (n_read == -1) {
+				perror("read()");
+				break;
+			}
+			empty = 1;
+			for (
+				ssize_t i = 0;
+				i < n_read && n_res_body < sizeof(res_body) - 1;
+				i++
+			) {
+				if (buf[i] != '\n' && buf[i] != '\r') {
+					empty = 0;
+				}
+				if (isprint(buf[i])) {
 					res_body[n_res_body] = buf[i];
 					n_res_body++;
+				} else {
+					n_res_body += snprintf(
+						res_body + n_res_body,
+						sizeof(res_body) - n_res_body - 4 - 1,
+						"\\x%02X",
+						(unsigned int) (buf[i])
+					);
+					if (buf[i] == '\n' && n_res_body < sizeof(res_body) - 1) {
+						res_body[n_res_body] = buf[i];
+						n_res_body++;
+					}
 				}
 			}
-		}
+		} while (!empty);
 
 		res_body[n_res_body] = '\0';
 		fprintf(stdout, "%s:\n%s\n", header, res_body);
